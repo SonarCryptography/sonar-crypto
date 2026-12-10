@@ -15,5 +15,6 @@ public class CryptoPlugin implements Plugin {
 
     context.addExtension(CryptoQualityProfile.class);
     context.addExtension(CryptoSensor.class);
+    context.addExtension(CryptoSensor.rulesetProperty());
   }
 }

@@ -6,9 +6,12 @@ import com.sonar.orchestrator.build.BuildResult;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.sonarcrypto.utils.cognicrypt.crysl.Ruleset;
 
 class E2ETests extends OrchestratorTests {
   private static final String JAVA_MAVEN_BASIC_PATH = "src/test/resources/Java/Maven/Basic";
@@ -20,10 +23,19 @@ class E2ETests extends OrchestratorTests {
   private static final Pattern FOUND_CRYPTO_ERRORS_PATTERN =
       Pattern.compile("Found [1-9]\\d* cryptographic errors");
 
-  @Test
-  void java_maven_basic() {
-    BuildResult result = executeMavenBuild(new File(JAVA_MAVEN_BASIC_PATH), "java-maven-basic");
+  /** Runs with the hand-written rules and with the rules merged from ConcernRules. */
+  @ParameterizedTest
+  @EnumSource(names = {"JCA_BC_JCA", "JCA_BC_JCA_CONCERNS"})
+  void java_maven_basic(Ruleset ruleset) {
+    final var rulesetName = ruleset.getRulesetName();
+    BuildResult result =
+        executeMavenBuild(
+            new File(JAVA_MAVEN_BASIC_PATH),
+            "java-maven-basic-" + rulesetName,
+            Map.of("sonar.crypto.ruleset", rulesetName));
     String log = result.getLogs();
+
+    assertThat(log).contains("Using CrySL ruleset '" + rulesetName + "'");
 
     List<Integer> logIndices = new ArrayList<>();
 

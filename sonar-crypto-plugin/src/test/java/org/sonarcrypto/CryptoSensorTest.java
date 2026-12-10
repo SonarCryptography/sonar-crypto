@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.batch.sensor.SensorDescriptor;
 import org.sonar.api.testfixtures.log.LogTesterJUnit5;
@@ -33,6 +35,7 @@ import org.sonarcrypto.utility.groundtruth.GroundTruthParser;
 import org.sonarcrypto.utility.groundtruth.GroundTruthUtils;
 import org.sonarcrypto.utility.groundtruth.ValueSupport;
 import org.sonarcrypto.utils.cognicrypt.crysl.ConverterUtils;
+import org.sonarcrypto.utils.cognicrypt.crysl.Ruleset;
 import org.sonarcrypto.utils.maven.MavenBuildException;
 
 @NullMarked
@@ -66,13 +69,42 @@ class CryptoSensorTest {
   }
 
   @Test
-  void testExecuteMavenProject() throws IOException, MavenBuildException {
+  void ruleset() {
+    final var context = SensorContextTester.create(tempDir);
+    assertThat(CryptoSensor.ruleset(context.config())).isEqualTo(Ruleset.JCA_BC_JCA);
+
+    context.settings().setProperty(CryptoSensor.RULESET_PROPERTY, "jca-bc-jca-concerns");
+    assertThat(CryptoSensor.ruleset(context.config())).isEqualTo(Ruleset.JCA_BC_JCA_CONCERNS);
+
+    context.settings().setProperty(CryptoSensor.RULESET_PROPERTY, "unknown");
+    assertThatThrownBy(() -> CryptoSensor.ruleset(context.config()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Unknown CrySL ruleset 'unknown'")
+        .hasMessageContaining("jca-bc-jca-concerns");
+  }
+
+  @Test
+  void execute_fails_for_unknown_ruleset() {
+    final var sensor = new CryptoSensor();
+    final var context = SensorContextTester.create(tempDir);
+    context.settings().setProperty(CryptoSensor.RULESET_PROPERTY, "unknown");
+
+    sensor.execute(context);
+
+    assertThat(context.allIssues()).isEmpty();
+    assertThat(logTester.logs()).anyMatch(it -> it.startsWith("Unknown CrySL ruleset 'unknown'"));
+  }
+
+  /** The concern-based rules must find exactly the same issues as the hand-written ones. */
+  @ParameterizedTest
+  @EnumSource(names = {"JCA_BC_JCA", "JCA_BC_JCA_CONCERNS"})
+  void testExecuteMavenProject(Ruleset ruleset) throws IOException, MavenBuildException {
     CryptoSensor sensor = new CryptoSensor();
     SensorContextTester context =
         SensorContextTester.create(Path.of("../e2e/src/test/resources/Java/Maven/Basic"));
     initializeFileSystem(context);
 
-    final var foundErrors = sensor.scan(context.fileSystem(), sensor.extractRules());
+    final var foundErrors = sensor.scan(context.fileSystem(), sensor.extractRules(ruleset));
     sensor.report(context, foundErrors);
 
     final var groundTruth = new GroundTruthParser().parse(context.fileSystem());
@@ -175,7 +207,7 @@ class CryptoSensorTest {
 
     final var jimpleDir = tempDir.resolve("bridge-output/jimple");
     final var filesystem = context.fileSystem();
-    final var rules = sensor.extractRules();
+    final var rules = sensor.extractRules(Ruleset.JCA_BC_JCA);
     Files.createDirectories(jimpleDir);
     Files.writeString(jimpleDir.resolve("Invalid.jimple"), "invalid jimple");
     assertThatThrownBy(() -> sensor.scan(filesystem, rules))

@@ -25,5 +25,8 @@
         <module>Crypto-API-Rules/BouncyCastle-JCA</module>
         <module>Crypto-API-Rules/JCA-BouncyCastle-JCA</module>
         <module>Crypto-API-Rules/Tink</module>
+        <module>Crypto-API-Rules/ConcernRules</module>
+        <module>Crypto-API-Rules/ConcernRules/dist/JavaCryptographicArchitecture</module>
+        <module>Crypto-API-Rules/ConcernRules/dist/JCA-BouncyCastle-JCA</module>
     </modules>
 </project>

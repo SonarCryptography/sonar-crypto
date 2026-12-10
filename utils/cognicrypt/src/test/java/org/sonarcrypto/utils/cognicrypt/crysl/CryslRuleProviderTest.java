@@ -46,6 +46,15 @@ class CryslRuleProviderTest {
     assertThat(provider.extractRulesetToTempDir(Ruleset.JCA).dependencyClasspath())
         .as("JCA ruleset has no compile-scoped library deps")
         .isEmpty();
+
+    // The rulesets merged from ConcernRules have the same library deps as the hand-written ones
+    assertThat(provider.extractRulesetToTempDir(Ruleset.JCA_CONCERNS).dependencyClasspath())
+        .isEmpty();
+    final var concerns = provider.extractRulesetToTempDir(Ruleset.JCA_BC_JCA_CONCERNS);
+    assertThat(concerns.dependencyClasspath()).contains("bcprov-jdk18on");
+    try (var zip = new ZipFile(concerns.rulesetZip().toFile())) {
+      assertThat(zip.getEntry("JCA-BouncyCastle-JCA-Concerns/KeyAgreement.crysl")).isNotNull();
+    }
   }
 
   @Test

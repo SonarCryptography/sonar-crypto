@@ -40,6 +40,7 @@
         <crysl.tink.version>3.1.4</crysl.tink.version>
         <crysl.bc-jca.version>3.1.6</crysl.bc-jca.version>
         <crysl.jca-bc-jca.version>1.0.0</crysl.jca-bc-jca.version>
+        <crysl.concerns.version>0.1.0-SNAPSHOT</crysl.concerns.version>
         <cryptoanalysis.version>5.0.2-SNAPSHOT</cryptoanalysis.version>
         <boomerang.version>4.4.0</boomerang.version>
         <slf4j.version>2.0.20</slf4j.version>
@@ -216,6 +217,20 @@
                 <groupId>de.darmstadt.tu.crossing</groupId>
                 <artifactId>JCA-BouncyCastle-JCA</artifactId>
                 <version>${crysl.jca-bc-jca.version}</version>
+                <type>pom</type>
+            </dependency>
+
+            <!-- Rulesets merged from the concern sources in Crypto-API-Rules/ConcernRules -->
+            <dependency>
+                <groupId>de.cognicrypt.crysl</groupId>
+                <artifactId>JavaCryptographicArchitecture-Concerns</artifactId>
+                <version>${crysl.concerns.version}</version>
+                <type>pom</type>
+            </dependency>
+            <dependency>
+                <groupId>de.cognicrypt.crysl</groupId>
+                <artifactId>JCA-BouncyCastle-JCA-Concerns</artifactId>
+                <version>${crysl.concerns.version}</version>
                 <type>pom</type>
             </dependency>
 

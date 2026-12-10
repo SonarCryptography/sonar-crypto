@@ -29,6 +29,17 @@ public class JavaAndJimpleAnalysisResultsTest {
     assertResultsEqual(Ruleset.BC_JCA);
   }
 
+  @Test
+  void java_and_jimple_results_match_for_jca_concerns() throws IOException, URISyntaxException {
+    assertResultsEqual(Ruleset.JCA_CONCERNS);
+  }
+
+  @Test
+  void java_and_jimple_results_match_for_jca_bc_jca_concerns()
+      throws IOException, URISyntaxException {
+    assertResultsEqual(Ruleset.JCA_BC_JCA_CONCERNS);
+  }
+
   private void assertResultsEqual(Ruleset ruleset) throws IOException, URISyntaxException {
     final var javaResult =
         new MavenProjectTestRunner().run("src/test/resources/Java/Maven/Basic", ruleset);

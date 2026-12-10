@@ -12,17 +12,21 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.sonar.api.PropertyType;
 import org.sonar.api.batch.Phase;
 import org.sonar.api.batch.fs.FileSystem;
 import org.sonar.api.batch.sensor.Sensor;
 import org.sonar.api.batch.sensor.SensorContext;
 import org.sonar.api.batch.sensor.SensorDescriptor;
+import org.sonar.api.config.Configuration;
+import org.sonar.api.config.PropertyDefinition;
 import org.sonarcrypto.ccerror.CcErrorConverter;
 import org.sonarcrypto.ccerror.ConvertedError;
 import org.sonarcrypto.utils.cognicrypt.crysl.CryslRuleProvider;
@@ -37,6 +41,12 @@ import org.sonarcrypto.utils.maven.MavenProject;
 public class CryptoSensor implements Sensor {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(CryptoSensor.class);
+
+  /** The setting that selects the CrySL ruleset the analysis checks against. */
+  public static final String RULESET_PROPERTY = "sonar.crypto.ruleset";
+
+  private static final Ruleset DEFAULT_RULESET = Ruleset.JCA_BC_JCA;
+
   private final CcToSonarIssues issueReporter = new CcToSonarIssues();
 
   @Override
@@ -45,8 +55,31 @@ public class CryptoSensor implements Sensor {
     sensorDescriptor.onlyOnLanguages("java");
   }
 
-  protected RulesetPaths extractRules() throws IOException {
-    final Ruleset ruleset = Ruleset.JCA_BC_JCA;
+  /** Defines the {@value RULESET_PROPERTY} setting. */
+  public static PropertyDefinition rulesetProperty() {
+    return PropertyDefinition.builder(RULESET_PROPERTY)
+        .name("CrySL ruleset")
+        .description(
+            "The CrySL rules the analysis checks against. The rulesets ending in \"-concerns\" are"
+                + " merged from the concern sources in Crypto-API-Rules/ConcernRules.")
+        .type(PropertyType.SINGLE_SELECT_LIST)
+        .options(Arrays.stream(Ruleset.values()).map(Ruleset::getRulesetName).toList())
+        .defaultValue(DEFAULT_RULESET.getRulesetName())
+        .category("Crypto")
+        .onConfigScopes(PropertyDefinition.ConfigScope.PROJECT)
+        .build();
+  }
+
+  /**
+   * Gets the ruleset selected by {@value RULESET_PROPERTY}.
+   *
+   * @throws IllegalArgumentException The setting names an unknown ruleset.
+   */
+  protected static Ruleset ruleset(Configuration configuration) {
+    return configuration.get(RULESET_PROPERTY).map(Ruleset::fromName).orElse(DEFAULT_RULESET);
+  }
+
+  protected RulesetPaths extractRules(Ruleset ruleset) throws IOException {
     try {
       return new CryslRuleProvider().extractRulesetToTempDir(ruleset);
     } catch (IOException | URISyntaxException e) {
@@ -100,10 +133,19 @@ public class CryptoSensor implements Sensor {
 
   @Override
   public void execute(SensorContext sensorContext) {
+    final Ruleset ruleset;
+    try {
+      ruleset = ruleset(sensorContext.config());
+    } catch (IllegalArgumentException e) {
+      LOGGER.error(e.getMessage());
+      return;
+    }
+    LOGGER.info("Using CrySL ruleset '{}'", ruleset.getRulesetName());
+
     final RulesetPaths ruleDir;
 
     try {
-      ruleDir = extractRules();
+      ruleDir = extractRules(ruleset);
     } catch (IOException e) {
       // Logging is done by `extractRules`.
       return;
